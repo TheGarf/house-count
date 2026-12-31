@@ -1,0 +1,13 @@
+{
+  "name": "house-count",
+  "private": true,
+  "type": "module",
+  "description": "Ticket sales at Loughborough Town Hall, MMC, Curve and 150-odd other theatres, read by GitHub Actions and published to GitHub Pages.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "ingest": "node scripts/ingest.mjs",
+    "scrape": "node scripts/scrape.mjs",
+    "build": "node scripts/build.mjs",
+    "import": "node scripts/import-netlify.mjs"
+  }
+}

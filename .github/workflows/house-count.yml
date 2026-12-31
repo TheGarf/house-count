@@ -1,0 +1,108 @@
+# Reads the theatres, saves the figures to the `data` branch, and publishes the dashboard to
+# GitHub Pages. Runs every morning, when you press "Run workflow" on the Actions tab, and when the
+# auto-collector in your browser finishes a Collect now (mode: all) or an hourly read (mode: ingest).
+name: House Count
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 05:17 UTC every day
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'all = merge browser uploads and re-read every theatre; ingest = merge uploads only'
+        type: choice
+        options: [all, ingest]
+        default: all
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: house-count
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      DATA_DIR: data
+      SCRAPE_MINUTES: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Check out the data branch
+        run: |
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          if git ls-remote --exit-code --heads "$url" data >/dev/null; then
+            git clone --quiet --branch data --single-branch "$url" data
+          else
+            mkdir data && git -C data init --quiet -b data && git -C data remote add origin "$url"
+          fi
+          git -C data config user.name "house-count"
+          git -C data config user.email "house-count@users.noreply.github.com"
+          touch processed.txt
+
+      - name: Merge what the browser collected
+        run: |
+          ls data/inbox 2>/dev/null >> processed.txt || true
+          node scripts/ingest.mjs
+
+      - name: Read every Spektrix theatre
+        if: github.event_name == 'schedule' || inputs.mode == 'all'
+        run: node scripts/scrape.mjs
+
+      - name: Weekly backup
+        run: node scripts/backup.mjs
+
+      - name: Save to the data branch
+        run: |
+          # The branch is kept as a single commit (the figures carry their own history), so the
+          # repository doesn't grow with every run. Uploads that arrived during this run are merged
+          # before saving, and the save retries if another arrives while it's being pushed.
+          cd data
+          for attempt in 1 2 3 4 5; do
+            lease=""
+            if git fetch --quiet origin data 2>/dev/null; then
+              lease="--force-with-lease=data:$(git rev-parse FETCH_HEAD)"
+              mkdir -p inbox
+              for f in $(git ls-tree --name-only FETCH_HEAD inbox/ 2>/dev/null); do
+                if ! grep -qx "$(basename "$f")" ../processed.txt; then git show "FETCH_HEAD:$f" > "$f"; fi
+              done
+              if [ -n "$(ls inbox 2>/dev/null)" ]; then
+                ls inbox >> ../processed.txt
+                (cd .. && node scripts/ingest.mjs)
+              fi
+            fi
+            git checkout --quiet --orphan save-$attempt
+            git add -A
+            git commit --quiet -m "Figures at $(date -u +%Y-%m-%dT%H:%MZ)"
+            if git push --quiet --force $lease origin HEAD:data; then echo "Saved."; exit 0; fi
+            echo "The data branch changed while saving; merging the new uploads and trying again."
+            sleep 5
+          done
+          echo "Couldn't save after 5 tries." && exit 1
+
+      - name: Build the site
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: node scripts/build.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

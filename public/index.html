@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House Count</title>
+<meta name="description" content="Seats sold and seats left at Loughborough Town Hall, MMC Venue and Curve.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%237a1f3d' d='M3 7h26v6a3 3 0 0 0 0 6v6H3v-6a3 3 0 0 0 0-6z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,400..900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f5f6f8;
+  --ink: #1b2430;
+  --ink-soft: #5b6676;
+  --rule: #dde2e8;
+  --sold: #7a1f3d;
+  --bar: #a3375c;
+  --free: #cbd3dc;
+  --brass: #9a6e12;
+  --brass-wash: #f6ecd5;
+  --row-hover: #eceff3;
+  --tip: #1b2430;
+  --tip-ink: #f5f6f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14191f; --ink: #e8edf3; --ink-soft: #9aa6b5; --rule: #2a323d;
+    --sold: #e0708f; --bar: #cc5c7b; --free: #37414e; --brass: #e2b445; --brass-wash: #2d2614; --row-hover: #1b222a;
+    --tip: #e8edf3; --tip-ink: #14191f;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14191f; --ink: #e8edf3; --ink-soft: #9aa6b5; --rule: #2a323d;
+  --sold: #e0708f; --bar: #cc5c7b; --free: #37414e; --brass: #e2b445; --brass-wash: #2d2614; --row-hover: #1b222a;
+  --tip: #e8edf3; --tip-ink: #14191f;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 15px/1.5 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+a { color: inherit; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px 64px; }
+
+/* Masthead: a ticket stub carrying the name */
+.mast { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; padding: 32px 0 18px; }
+.stub { display: flex; align-items: stretch; color: var(--paper); background: var(--sold); border-radius: 6px; position: relative; overflow: hidden;
+  -webkit-mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.stub h1 { margin: 0; padding: 12px 26px 12px 24px; font-size: clamp(30px, 6vw, 48px); line-height: .95; font-weight: 850; font-stretch: 66%; letter-spacing: -0.005em; }
+.stub .tear { width: 0; border-left: 2px dashed color-mix(in srgb, var(--paper) 55%, transparent); margin: 8px 0; }
+.stub .region { padding: 12px 22px 12px 16px; display: flex; flex-direction: column; justify-content: center; font-size: 13px; line-height: 1.3; font-weight: 600; font-stretch: 85%; }
+.status { color: var(--ink-soft); font-size: 13px; text-align: right; min-height: 20px; }
+.status b { color: var(--ink); font-weight: 600; }
+
+h2 { margin: 0; font-size: 20px; font-weight: 750; font-stretch: 80%; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; border-top: 2px solid var(--ink); padding-top: 12px; }
+.section-head p, .scope { margin: 0; color: var(--ink-soft); font-size: 13px; }
+.scope { margin-top: 6px; }
+
+/* Weekly trend */
+.weekly { margin-top: 8px; }
+.weekly .figures { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 12px 0 4px; }
+.weekly .figures div { font-size: 13px; color: var(--ink-soft); }
+.weekly .figures b { display: block; font-size: 26px; line-height: 1.1; font-weight: 750; font-stretch: 80%; color: var(--ink); }
+.chart { position: relative; margin-top: 8px; }
+.chart svg { display: block; max-width: 100%; overflow: visible; }
+.chart .grid line { stroke: var(--rule); }
+.chart .axis text { fill: var(--ink-soft); font-size: 11px; }
+.chart .bar { fill: var(--bar); pointer-events: none; }
+.chart .bar.partial { fill: color-mix(in srgb, var(--bar) 45%, var(--paper)); }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + .bar, .chart .hit:focus + .bar { fill: var(--sold); }
+.tip { position: absolute; pointer-events: none; background: var(--tip); color: var(--tip-ink); font-size: 12px; line-height: 1.35; padding: 6px 8px; border-radius: 5px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); opacity: 0; }
+.tip.on { opacity: 1; }
+.empty-chart { padding: 28px 0; color: var(--ink-soft); max-width: 62ch; }
+
+table.venues { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
+table.venues th { text-align: right; font-weight: 600; color: var(--ink-soft); font-size: 12px; padding: 4px 8px; border-bottom: 1px solid var(--rule); }
+table.venues th:first-child, table.venues td:first-child { text-align: left; padding-left: 0; }
+table.venues td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+table.venues td:first-child { white-space: normal; }
+table.venues button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+table.venues button:hover { text-decoration-color: currentColor; }
+table.venues .town { color: var(--ink-soft); font-size: 12px; margin-left: 4px; }
+.minibars { display: inline-flex; gap: 2px; align-items: flex-end; height: 18px; vertical-align: middle; }
+.minibars i { width: 5px; background: var(--bar); border-radius: 2px 2px 0 0; min-height: 1px; }
+details.astable { margin-top: 10px; font-size: 13px; color: var(--ink-soft); }
+details.astable table { border-collapse: collapse; margin-top: 6px; }
+details.astable td { padding: 2px 16px 2px 0; border-bottom: 1px solid var(--rule); color: var(--ink); }
+
+/* Movers */
+.movers { margin-top: 36px; }
+.movers ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 24px; }
+.movers li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.movers li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movers li small { color: var(--ink-soft); }
+.movers .gain { color: var(--brass); font-weight: 700; white-space: nowrap; }
+.movers .none { color: var(--ink-soft); }
+
+/* Filters and list */
+.listing { margin-top: 36px; }
+.place { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 28px; padding: 14px; border: 1px solid var(--rule); border-radius: 10px; }
+.place label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 650; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; min-width: 0; }
+.place select { font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--ink); border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 8px 10px; width: 100%; }
+.place select:disabled { opacity: .5; }
+@media (max-width: 720px) { .place { grid-template-columns: 1fr 1fr; } }
+.byvenue { margin-top: 36px; }
+.allcov { margin: 14px 0 18px; } .allcov summary { cursor: pointer; color: var(--ink-soft); font-size: 14px; }
+#tracked-here { list-style: none; padding: 0; margin: 0 0 8px; }
+.byvenue summary { cursor: pointer; list-style: none; }
+.byvenue summary h2 { display: inline; }
+.byvenue summary::before { content: '▸ '; color: var(--ink-soft); }
+.byvenue details[open] summary::before { content: '▾ '; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0 8px; position: sticky; top: 0; background: var(--paper); z-index: 2; }
+.filters select, .filters input { border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 7px 10px; max-width: 100%; }
+.filters input { flex: 1 1 180px; min-width: 0; }
+.month { margin-top: 22px; }
+.month h3 { margin: 0; font-stretch: 85%; font-size: 18px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
+.perf { border-bottom: 1px solid var(--rule); }
+.perf > button { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 56px minmax(0, 1fr) 220px 132px 88px; gap: 16px; align-items: center; padding: 10px 6px; }
+.perf > button:hover { background: var(--row-hover); }
+.perf > button:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
+.perf.hot > button { background: var(--brass-wash); }
+.day { line-height: 1.1; }
+.day b { display: block; font-size: 24px; font-weight: 700; font-stretch: 80%; }
+.day small { color: var(--ink-soft); font-size: 12px; }
+.what b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what small { color: var(--ink-soft); font-size: 13px; }
+.seats { display: flex; gap: 2px; height: 14px; }
+.seats i { flex: 1; border-radius: 2px 2px 1px 1px; background: var(--free); }
+.seats i.s { background: var(--sold); }
+.band { font-size: 13px; font-weight: 600; }
+.band.out { color: var(--sold); }
+.band.limited { color: var(--brass); }
+.band.good { color: var(--ink-soft); }
+.collect { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 24px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 8px; font-size: 14px; color: var(--ink-soft); }
+.collect.due { border-color: var(--brass); }
+.collect b { color: var(--ink); font-weight: 650; }
+.collect button, .collect .go { font: inherit; font-weight: 700; padding: 7px 14px; border-radius: 6px; border: 0; background: var(--sold); color: #fff; cursor: pointer; text-decoration: none; }
+.collect ul { flex-basis: 100%; margin: 4px 0 0; padding-left: 1.1em; }
+.collect .bad { color: var(--sold); }
+.tag-local { display: inline-block; margin-left: 8px; padding: 1px 7px; border: 1px solid var(--brass); color: var(--brass); border-radius: 999px; font-size: 11px; font-weight: 650; letter-spacing: .02em; vertical-align: 2px; white-space: nowrap; }
+.count { text-align: right; line-height: 1.2; }
+.count b { font-size: 17px; }
+.count small { display: block; color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+.delta { text-align: right; font-size: 13px; color: var(--ink-soft); white-space: nowrap; line-height: 1.35; }
+.delta.up { color: var(--brass); font-weight: 700; }
+.detail { padding: 4px 6px 18px 78px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; font-size: 14px; }
+.detail[hidden] { display: none; }
+.detail h4 { margin: 6px 0; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.detail table { border-collapse: collapse; width: 100%; }
+.detail td { padding: 3px 0; border-bottom: 1px solid var(--rule); }
+.detail td:last-child { text-align: right; }
+.detail svg { width: 100%; height: 90px; display: block; }
+.detail .note { color: var(--ink-soft); font-size: 13px; margin: 8px 0 0; }
+.more { margin: 18px 0 0; }
+.more button { border: 1px solid var(--rule); background: transparent; padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+.empty { padding: 40px 0; color: var(--ink-soft); max-width: 62ch; }
+
+/* Segmented switches */
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 7px; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 5px; cursor: pointer; font-size: 14px; color: var(--ink-soft); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tabs { margin-top: 12px; }
+
+/* Artwork */
+.art { width: 96px; aspect-ratio: 16 / 10; border-radius: 5px; object-fit: cover; background: var(--row-hover); display: block; }
+.art.none { display: grid; place-items: center; color: var(--ink-soft); font-size: 22px; font-weight: 800; font-stretch: 70%; }
+.art.sm { width: 64px; }
+.art.xs { width: 56px; flex: none; }
+.art.none.xs { font-size: 15px; }
+.what.with-art { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.what.with-art > div { min-width: 0; }
+.gross { display: block; color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
+
+/* Show runs */
+.run > button { grid-template-columns: 96px minmax(0, 1fr) 220px 150px 88px; }
+.run .what small { display: block; }
+.run-perfs { width: 100%; border-collapse: collapse; font-size: 13px; }
+.run-perfs td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.run-perfs td:not(:first-child) { text-align: right; }
+.run-perfs .bar { display: inline-block; height: 8px; border-radius: 2px; background: var(--sold); vertical-align: middle; }
+
+/* History */
+.history-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 8px 0; color: var(--ink-soft); font-size: 13px; }
+.linkish { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.history-tools .dl a { margin-left: 8px; color: inherit; }
+.history-tools button { border: 1px solid var(--rule); background: transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+table.history { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.history th { text-align: right; font-weight: 600; color: var(--ink-soft); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+table.history td { text-align: right; padding: 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; vertical-align: middle; }
+table.history th:first-child, table.history td:first-child { text-align: left; padding-left: 0; }
+table.history td:first-child { white-space: normal; }
+table.history .show { display: flex; gap: 12px; align-items: center; }
+table.history .show small { display: block; color: var(--ink-soft); font-size: 12px; }
+table.history .pctbar { display: inline-block; width: 60px; height: 6px; background: var(--free); border-radius: 3px; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+table.history .pctbar i { display: block; height: 100%; background: var(--sold); }
+
+/* Coverage */
+.coverage { margin-top: 48px; font-size: 14px; }
+.coverage .cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; margin-top: 12px; }
+.coverage ul { list-style: none; margin: 0; padding: 0; }
+.coverage li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.coverage li span:last-child { color: var(--ink-soft); text-align: right; }
+.coverage li.err span:last-child { color: var(--sold); }
+.coverage h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.coverage p { color: var(--ink-soft); max-width: 72ch; margin: 14px 0 0; }
+
+@media (max-width: 760px) {
+  .status { text-align: left; }
+  .perf > button { grid-template-columns: 48px minmax(0, 1fr) 96px; grid-template-areas: "day what count" "day seats delta"; row-gap: 6px; }
+  .day { grid-area: day; } .what { grid-area: what; } .seats, .bandcell { grid-area: seats; } .count { grid-area: count; } .delta { grid-area: delta; }
+  .what b { white-space: normal; }
+  .run > button { grid-template-columns: 64px minmax(0, 1fr) 96px; grid-template-areas: "day what count" "day seats delta"; }
+  .run .art { width: 64px; }
+  table.history .hide-sm, table.history .pctbar { display: none; }
+  table.history td, table.history th { padding-left: 4px; padding-right: 4px; }
+  table.history .art.sm { width: 44px; }
+  .detail { padding-left: 6px; grid-template-columns: 1fr; }
+  .detail svg { height: 70px; }
+  .coverage .cols { grid-template-columns: 1fr; }
+  table.venues .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="stub">
+      <h1>House Count</h1>
+      <span class="tear" aria-hidden="true"></span>
+      <span class="region">Loughborough, Mountsorrel,<br>Leicester &amp; the UK</span>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite">Loading…</div>
+  </header>
+  <div class="collect" id="collect" hidden></div>
+
+  <nav class="place" aria-label="Choose theatres">
+    <label><span>Theatre</span><select id="theatre"></select></label>
+    <label><span>Productions</span><select id="producer">
+        <option value="">All productions</option>
+        <option value="local">Local groups &amp; amateur</option>
+        <option value="pro">Professional &amp; touring</option>
+      </select></label>
+    <input type="hidden" id="venue">
+  </nav>
+
+  <section class="weekly" aria-labelledby="weekly-h">
+    <div class="section-head">
+      <h2 id="weekly-h">Tickets sold each week</h2>
+      <div class="seg" role="group" aria-label="Measure"><button type="button" data-metric="tickets" aria-pressed="true">Tickets</button><button type="button" data-metric="gross" aria-pressed="false">£ estimated</button></div>
+    </div>
+    <p id="weekly-scope" class="scope">All venues</p>
+    <div class="figures" id="weekly-figures"></div>
+    <div class="chart" id="chart"></div>
+    <details class="astable"><summary>Show the weeks as a table</summary><div id="chart-table"></div></details>
+  </section>
+
+  <section class="movers" aria-labelledby="movers-h">
+    <div class="section-head"><h2 id="movers-h">Selling fastest this week</h2><p>Seats sold per performance in the last 7 days</p></div>
+    <ol id="movers"></ol>
+  </section>
+
+  <section class="listing" aria-labelledby="list-h">
+    <div class="section-head"><h2 id="list-h">Shows</h2><p id="list-hint">Click a show for each performance</p></div>
+    <div class="seg tabs" role="group" aria-label="View"><button type="button" data-view="shows" aria-pressed="true">Shows</button><button type="button" data-view="perfs" aria-pressed="false">Performances</button><button type="button" data-view="history" aria-pressed="false">Finished</button></div>
+    <div class="filters" role="search">
+      <select id="range" aria-label="Date range">
+        <option value="14">Next 2 weeks</option>
+        <option value="30" selected>Next 30 days</option>
+        <option value="90">Next 90 days</option>
+        <option value="all">All upcoming</option>
+        <option value="past">Recent past</option>
+      </select>
+      <select id="sort" aria-label="Order"></select>
+      <input id="q" type="search" placeholder="Find a show" aria-label="Find a show">
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="byvenue" aria-labelledby="bv-h">
+    <details id="bv"><summary><h2 id="bv-h">Sales by theatre, week by week</h2></summary>
+      <table class="venues" id="venue-table"></table>
+    </details>
+  </section>
+
+  <section class="coverage" aria-labelledby="cov-h">
+    <div class="section-head"><h2 id="cov-h">Venues</h2></div>
+    <ul id="tracked-here"></ul>
+
+    <p>The Spektrix theatres are re-read every morning by the GitHub workflow, and whenever you press Collect now or Re-read now. <span id="bm-note"></span>
+      "Left" is the number of seats still on sale. "Gone" is every other seat, so it includes seats a box office is holding back as well as seats sold.
+      Weekly totals count each change in seats gone, which means returns and released holds show as negative.
+      £ figures are estimates at face value: seats gone in each area times that area's full price times a typical full price for the performance. Because "gone" includes comps, holds and concessions, they err high; treat them as a guide to scale rather than box-office takings.
+      A show's run is its performances at one venue with no more than three weeks between them; History keeps every finished run for good, using the figures read before each curtain-up.</p>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script type="module">
+import { runsOf, summariseRun, grossOf, figures, startMs, normTitle } from './shows.js';
+const SEATS = 40;          // ticks in each house-fill meter
+const WEEKS = 26;          // weeks shown in the trend
+const LIST_PAGE = 200;     // rows rendered before "Show more"
+const state = { data: null, open: new Set(), shown: LIST_PAGE, venues: {}, metric: 'tickets', view: 'shows' };
+const $ = (id) => document.getElementById(id);
+
+function store(key, val) {
+  try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch { return null; }
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n0 = (x) => Math.round(x).toLocaleString('en-GB');
+const money = (x) => (x < 0 ? '−' : '') + '£' + Math.round(Math.abs(x)).toLocaleString('en-GB');
+const moneyShort = (x) => { const a = Math.abs(x), sgn = x < 0 ? '−' : ''; return a >= 1e6 ? `${sgn}£${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}m` : a >= 1e4 ? `${sgn}£${Math.round(a / 1e3)}k` : a >= 1e3 ? `${sgn}£${(a / 1e3).toFixed(1)}k` : `${sgn}£${Math.round(a)}`; };
+const isGross = () => state.metric === 'gross';
+const curOf = (p) => (state.venues[p.venue]?.currency === 'USD' ? '$' : '£');
+const fmtV = (x) => (isGross() ? money(x) : n0(x));
+const fmtAxis = (x) => (isGross() ? moneyShort(x) : n0(x));
+const unit = () => (isGross() ? 'estimated' : 'tickets');
+const weekKeyOf = () => 'weekly' + ({ local: 'Local', pro: 'Pro' }[$('producer').value] || '') + (isGross() ? 'Gross' : '');
+const fmtTime = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never';
+function ago(iso) {
+  if (!iso) return 'never';
+  const m = Math.round((Date.now() - Date.parse(iso)) / 6e4);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 36) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+const startDate = (p) => new Date(p.start.length <= 16 ? p.start + ':00' : p.start); // all systems give UK local time
+
+/* Monday of the current week, matching the server's week keys */
+function weekKey(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+function weekList(count) {
+  const out = [];
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  for (let i = count - 1; i >= 0; i--) { const x = new Date(d); x.setDate(d.getDate() - 7 * i); out.push(weekKey(x)); }
+  return out;
+}
+const weekLabel = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+function latest(p) {
+  const pt = p.points[p.points.length - 1];
+  return { at: pt[0], sold: pt[1], available: pt[2], capacity: pt[3], band: pt[4] };
+}
+function soldSince(p, hours) {
+  const now = latest(p);
+  if (now.sold == null) return null;
+  const cutoff = Date.now() - hours * 36e5;
+  let base = null;
+  for (const pt of p.points) { if (Date.parse(pt[0]) <= cutoff && pt[1] != null) base = pt[1]; }
+  if (base == null) {
+    const first = p.points.find((pt) => pt[1] != null);
+    if (!first || first === p.points[p.points.length - 1]) return null;
+    return { n: now.sold - first[1], partial: true };
+  }
+  return { n: now.sold - base, partial: false };
+}
+function bandOf(l) {
+  if (l.band) return l.band;
+  if (l.capacity && l.available === 0) return 'Sold Out';
+  return null;
+}
+function bandClass(b) {
+  if (!b) return '';
+  if (/sold out/i.test(b)) return 'out';
+  if (/limited|fast|few/i.test(b)) return 'limited';
+  return 'good';
+}
+
+/* ---------- filters ---------- */
+/* Venue filter plus the local-groups filter, for a performance, run or history entry. */
+function inScope(p) {
+  const f = $('producer').value;
+  if (f === 'local' && !p.local) return false;
+  if (f === 'pro' && p.local) return false;
+  return venueMatches(state.venues[p.venue] || {});
+}
+const localTag = (x) => (x ? ' <span class="tag-local">Local group</span>' : '');
+function venueMatches(v) {
+  const f = $('venue').value;
+  if (!f) return true;
+  if (f === 'home') return !!v.home;
+  if (f.startsWith('county:')) return v.county === f.slice(7);
+  if (f.startsWith('region:')) return v.region === f.slice(7);
+  if (f.startsWith('country:')) return v.country === f.slice(8);
+  if (f.startsWith('city:')) return v.city === f.slice(5);
+  return v.id === f;
+}
+function scopeLabel() {
+  const pf = { local: ' · local groups', pro: ' · professional & touring' }[$('producer').value] || '';
+  return venueScope() + pf;
+}
+function venueScope() {
+  const f = $('venue').value;
+  if (!f) return 'Every theatre';
+  if (f === 'home') return 'Loughborough Town Hall, MMC and Curve';
+  if (f.startsWith('county:')) return `All ${f.slice(7)} venues`;
+  if (f.startsWith('region:')) return `All ${f.slice(7)} venues`;
+  if (f.startsWith('country:')) return `All theatres in ${f.slice(8)}`;
+  if (f.startsWith('city:')) return `All theatres in ${f.slice(5)}`;
+  const v = state.venues[f];
+  return v ? fullName(v) : '';
+}
+const fullName = (v) => (v.name.includes(v.town) ? v.name : `${v.name}, ${v.town}`);
+/* The theatre menu. Its value is the scope the data feed takes: "home" (the three home venues),
+   "" (every theatre), "region:X", "county:X" or a venue id. */
+const opt = (value, text, sel) => `<option value="${esc(value)}"${sel ? ' selected' : ''}>${esc(text)}</option>`;
+const VENUE_ORDER = ['lth', 'mmc', 'curve'];
+const REGION_ORDER = ['East Midlands', 'London', 'West Midlands', 'East of England', 'South East', 'South West', 'Yorkshire', 'North West', 'North East', 'Wales', 'Scotland', 'Northern Ireland', 'Broadway'];
+function scopeValid(venues, scope) {
+  const vs = Object.values(venues);
+  if (scope === '' || scope === 'home' || venues[scope]) return true;
+  if (scope.startsWith('region:')) return vs.some((v) => v.region === scope.slice(7));
+  if (scope.startsWith('county:')) return vs.some((v) => v.county === scope.slice(7));
+  return false;
+}
+function buildPlaceMenu(venues, scope) {
+  if (!scopeValid(venues, scope)) scope = 'home';
+  const vs = Object.values(venues);
+  const home = vs.filter((v) => v.home).sort((a, b) => VENUE_ORDER.indexOf(a.id) - VENUE_ORDER.indexOf(b.id));
+  let html = opt('home', 'Loughborough Town Hall, MMC and Curve', scope === 'home')
+    + home.map((v) => opt(v.id, '\u2003' + fullName(v), v.id === scope)).join('')
+    + opt('', 'Every theatre', scope === '');
+  const regions = [...new Set(vs.map((v) => v.region))].sort((a, b) => (REGION_ORDER.indexOf(a) + 99) % 99 - (REGION_ORDER.indexOf(b) + 99) % 99);
+  for (const r of regions) {
+    const inR = vs.filter((v) => v.region === r && !v.home).sort((a, b) => fullName(a).localeCompare(fullName(b)));
+    const counties = [...new Set(inR.map((v) => v.county).filter((c) => c !== r))];
+    html += `<optgroup label="${esc(r)}">` + opt('region:' + r, `All ${r} (${vs.filter((v) => v.region === r).length})`, scope === 'region:' + r)
+      + counties.map((c) => opt('county:' + c, `All ${c}`, scope === 'county:' + c)).join('')
+      + inR.map((v) => opt(v.id, fullName(v), v.id === scope)).join('') + '</optgroup>';
+  }
+  $('theatre').innerHTML = html;
+  $('venue').value = scope;
+}
+$('theatre').addEventListener('change', () => {
+  const scope = $('theatre').value;
+  store('lts-venue', scope);
+  $('venue').value = scope;
+  state.shown = LIST_PAGE;
+  $('list').innerHTML = '<p class="empty">Loading…</p>';
+  load().catch(() => {});
+});
+
+/* ---------- weekly trend ---------- */
+function weeklySeries(venues) {
+  const weeks = weekList(WEEKS);
+  const key = weekKeyOf();
+  const firstTracked = venues.flatMap((v) => Object.keys(v[key] || {})).sort()[0];
+  return weeks.map((k) => ({
+    week: k,
+    sold: venues.reduce((s, v) => s + ((v[key] || {})[k] || 0), 0),
+    tracked: !!firstTracked && k >= firstTracked,
+  }));
+}
+function renderWeekly() {
+  const venues = state.data.venues.filter(venueMatches);
+  $('weekly-scope').textContent = scopeLabel();
+  $('weekly-h').textContent = isGross() ? 'Estimated takings each week' : 'Tickets sold each week';
+  const full = weeklySeries(venues);
+  const firstIdx = full.findIndex((s) => s.tracked);
+  const series = firstIdx < 0 ? full : full.slice(firstIdx); // only the weeks we've actually watched
+  const tracked = series.filter((s) => s.tracked);
+  const thisWeek = series[series.length - 1], lastWeek = series[series.length - 2];
+  const prior4 = tracked.slice(-5, -1);
+  const avg4 = prior4.length ? prior4.reduce((s, x) => s + x.sold, 0) / prior4.length : null;
+
+  $('weekly-figures').innerHTML = tracked.length ? `
+    <div><b>${fmtV(thisWeek.sold)}</b>this week so far</div>
+    <div><b>${lastWeek?.tracked ? fmtV(lastWeek.sold) : '–'}</b>last week</div>
+    ${prior4.length >= 2 ? `<div><b>${fmtV(avg4)}</b>weekly average, previous ${prior4.length} weeks</div>` : ''}
+    <div><b>${tracked.length}</b>week${tracked.length === 1 ? '' : 's'} tracked so far</div>` : '';
+
+  if (!tracked.length) {
+    $('chart').innerHTML = isGross() && state.data.venues.some((v) => Object.keys(v.weekly || {}).length)
+      ? '<p class="empty-chart">Estimated takings start counting once performances have a price, which the next collection after this update adds.</p>'
+      : '<p class="empty-chart">Weekly totals start building once two snapshots of the same performance have been taken, usually a day after the first read. The longer the site runs, the longer this trend gets.</p>';
+    $('chart-table').innerHTML = '';
+  } else {
+    drawChart(series);
+    $('chart-table').innerHTML = `<table>${series.filter((s) => s.tracked).slice().reverse().map((s) => `<tr><td>Week of ${weekLabel(s.week)}</td><td>${fmtV(s.sold)}</td></tr>`).join('')}</table>`;
+  }
+  renderVenueTable();
+}
+function drawChart(series) {
+  const W = Math.max(300, Math.round($('chart').clientWidth || 1000)), H = 220, L = isGross() ? 52 : 44, R = 4, T = 10, B = 26;
+  const vals = series.map((s) => s.sold);
+  const max = Math.max(10, ...vals), min = Math.min(0, ...vals);
+  const step = niceStep((max - min) / 3);
+  const top = Math.ceil(max / step) * step, bottom = Math.floor(min / step) * step;
+  const y = (v) => T + (H - T - B) * (1 - (v - bottom) / (top - bottom));
+  const bw = Math.min((W - L - R) / series.length, 72); // a few weeks shouldn't make giant bars
+  const gap = 2;
+  let grid = '', axis = '', bars = '';
+  for (let v = bottom; v <= top + 1e-9; v += step) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" ${v === 0 ? 'style="stroke:var(--ink-soft)"' : ''}/>`;
+    axis += `<text x="${L - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${fmtAxis(v)}</text>`;
+  }
+  let lastMonth = '', lastMonthX = -1e9;
+  series.forEach((s, i) => {
+    const x = L + i * bw;
+    const month = new Date(s.week + 'T12:00:00').toLocaleDateString('en-GB', { month: 'short' });
+    if (month !== lastMonth && x - lastMonthX > 34) { axis += `<text x="${(x + 2).toFixed(1)}" y="${H - 6}">${month}</text>`; lastMonth = month; lastMonthX = x; }
+    const y0 = y(0), y1 = y(s.sold);
+    const h = Math.abs(y1 - y0);
+    const bx = x + gap / 2, bwid = Math.max(1, bw - gap);
+    const r = Math.min(4, bwid / 2, h);
+    const up = s.sold >= 0;
+    const ytop = up ? y1 : y0, ybot = up ? y0 : y1;
+    const path = !s.tracked || h < 0.5 ? '' : up
+      ? `M${bx},${ybot} V${ytop + r} Q${bx},${ytop} ${bx + r},${ytop} H${bx + bwid - r} Q${bx + bwid},${ytop} ${bx + bwid},${ytop + r} V${ybot} Z`
+      : `M${bx},${ytop} V${ybot - r} Q${bx},${ybot} ${bx + r},${ybot} H${bx + bwid - r} Q${bx + bwid},${ybot} ${bx + bwid},${ybot - r} V${ytop} Z`;
+    const label = s.tracked ? `Week of ${weekLabel(s.week)}: ${fmtV(s.sold)} ${unit()}${i === series.length - 1 ? ' so far' : ''}` : `Week of ${weekLabel(s.week)}: not tracked yet`;
+    bars += `<rect class="hit" x="${x}" y="${T}" width="${bw}" height="${H - T - B}" tabindex="${s.tracked ? 0 : -1}" data-i="${i}" aria-label="${esc(label)}"><title>${esc(label)}</title></rect>` +
+      `<path class="bar${i === series.length - 1 ? ' partial' : ''}" d="${path}"/>`;
+  });
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Bar chart of ${isGross() ? 'estimated takings' : 'tickets sold'} per week">
+      <g class="grid">${grid}</g><g class="axis">${axis}</g><g>${bars}</g></svg><div class="tip" id="tip"></div>`;
+  const svg = $('chart').querySelector('svg');
+  const tip = $('tip');
+  const show = (el) => {
+    const s = series[+el.dataset.i];
+    if (!s.tracked) { tip.classList.remove('on'); return; }
+    const box = el.getBoundingClientRect(), host = $('chart').getBoundingClientRect();
+    tip.innerHTML = `Week of ${weekLabel(s.week)}<br><b>${fmtV(s.sold)}</b> ${unit()}${+el.dataset.i === series.length - 1 ? ' so far' : ''}`;
+    const half = tip.offsetWidth / 2 || 60;
+    tip.style.left = `${Math.min(host.width - half, Math.max(half, box.left - host.left + box.width / 2))}px`;
+    tip.style.top = `${y(Math.max(0, s.sold))}px`;
+    tip.classList.add('on');
+  };
+  svg.querySelectorAll('.hit').forEach((h) => {
+    h.addEventListener('mouseenter', () => show(h));
+    h.addEventListener('focus', () => show(h));
+    h.addEventListener('mouseleave', () => tip.classList.remove('on'));
+    h.addEventListener('blur', () => tip.classList.remove('on'));
+  });
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || 10 * p;
+}
+function renderVenueTable() {
+  const weeks = weekList(13);
+  const f = $('venue').value;
+  const venues = state.data.venues.filter((v) => v.inScope && v.weekly && Object.keys(v.weekly).length);
+  const bvh = $('bv-h'); if (bvh) bvh.textContent = `Sales by theatre, week by week (${venues.length})`;
+  const rows = venues.map((v) => {
+    const wk = v[weekKeyOf()] || {};
+    const first = Object.keys(wk).sort()[0];
+    const wks = weeks.filter((k) => first && k >= first);          // only weeks actually watched
+    const w = wks.length ? wks.map((k) => wk[k] || 0) : [0];
+    const tracked = Object.keys(wk).length > 0;
+    const prev = w.slice(-5, -1);
+    return { v, w, tracked, now: w[w.length - 1], last: w.length > 1 ? w[w.length - 2] : null, avg: prev.length >= 2 ? prev.reduce((s, x) => s + x, 0) / prev.length : null };
+  }).sort((a, b) => (b.last || 0) - (a.last || 0) || b.now - a.now || a.v.name.localeCompare(b.v.name));
+  $('venue-table').innerHTML = `<thead><tr><th>Venue</th><th>This week</th><th>Last week</th><th class="hide-sm">4-week average</th><th class="hide-sm">Weeks tracked</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr${f === r.v.id ? ' style="font-weight:700"' : ''}>
+      <td><button type="button" data-venue="${r.v.id}">${esc(r.v.name)}</button>${r.v.name.includes(r.v.town) ? '' : `<span class="town">${esc(r.v.town)}</span>`}</td>
+      <td>${r.tracked ? fmtV(r.now) : '–'}</td><td>${r.last != null ? fmtV(r.last) : '–'}</td><td class="hide-sm">${r.avg != null ? fmtV(r.avg) : '–'}</td>
+      <td class="hide-sm"><span class="minibars" aria-hidden="true">${(() => { const max = Math.max(1, ...r.w); return r.w.map((x) => `<i style="height:${Math.max(1, Math.round((Math.max(0, x) / max) * 18))}px"></i>`).join(''); })()}</span></td>
+    </tr>`).join('') + '</tbody>';
+}
+
+/* ---------- performance rows ---------- */
+function meter(l, band) {
+  if (l.capacity) {
+    const filled = Math.max(0, Math.min(SEATS, Math.round((l.sold / l.capacity) * SEATS)));
+    return `<div class="seats" role="img" aria-label="${l.sold} of ${l.capacity} gone">${'<i class="s"></i>'.repeat(filled)}${'<i></i>'.repeat(SEATS - filled)}</div>`;
+  }
+  if (band) {
+    const filled = /sold out/i.test(band) ? SEATS : /limited|fast|few/i.test(band) ? Math.round(SEATS * 0.85) : 0;
+    if (filled) return `<div class="seats" role="img" aria-label="${esc(band)}">${'<i class="s"></i>'.repeat(filled)}${'<i></i>'.repeat(SEATS - filled)}</div>`;
+    return `<div class="bandcell"><span class="band ${bandClass(band)}">${esc(band)}</span></div>`;
+  }
+  return '<div class="bandcell"><span class="band good">No figures yet</span></div>';
+}
+/* A finished run's selling pattern: share of its seats gone at the end of each tracked day. */
+function curveTag(h) {
+  const c = (h.curve || []).filter((x) => x[2] > 0);
+  if (c.length < 2) return '<small>–</small>';
+  const t0 = Date.parse(c[0][0]), t1 = Date.parse(c[c.length - 1][0]);
+  const x = (d) => ((Date.parse(d) - t0) / Math.max(1, t1 - t0)) * 100, y = (r) => 22 - Math.min(1, r) * 20;
+  const d = c.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1] / p[2]).toFixed(1)}`).join(' ');
+  const tip = `${fmtDay(c[0][0])}: ${Math.round(c[0][1] / c[0][2] * 100)}% gone. ${fmtDay(c[c.length - 1][0])}: ${Math.round(c[c.length - 1][1] / c[c.length - 1][2] * 100)}%`;
+  return `<svg class="curve" viewBox="0 0 100 24" preserveAspectRatio="none" width="90" height="24" role="img" aria-label="${esc(tip)}"><title>${esc(tip)}</title><line x1="0" x2="100" y1="2" y2="2" stroke="var(--rule)" stroke-dasharray="2 2"/><path d="${d}" fill="none" stroke="var(--sold)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+const fmtDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+function spark(p) {
+  const pts = p.points.filter((pt) => pt[1] != null);
+  if (pts.length < 2) return '<p class="note">The sales line appears once a second snapshot shows a change.</p>';
+  const cap = latest(p).capacity || Math.max(...pts.map((x) => x[1]));
+  const t0 = Date.parse(pts[0][0]), t1 = Date.now();
+  const x = (t) => ((Date.parse(t) - t0) / Math.max(1, t1 - t0)) * 300;
+  const y = (v) => 86 - (v / cap) * 80;
+  let d = `M${x(pts[0][0]).toFixed(1)},${y(pts[0][1]).toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) d += ` H${x(pts[i][0]).toFixed(1)} V${y(pts[i][1]).toFixed(1)}`;
+  d += ' H300';
+  return `<svg viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Seats gone over time">
+    <line x1="0" x2="300" y1="6" y2="6" stroke="var(--rule)" stroke-dasharray="3 3"/>
+    <path d="${d}" fill="none" stroke="var(--sold)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <p class="note">Tracked since ${fmtTime(pts[0][0])}. Dashed line is capacity.</p>`;
+}
+function detail(p) {
+  const secs = (p.sections || []).map((s) => `<tr><td>${esc(s.name)}</td><td>${s.capacity != null ? `${s.sold} of ${s.capacity} gone` : esc(s.band || '')}</td></tr>`).join('');
+  const recent = p.points.slice(-8).reverse().map((pt) => `<tr><td>${fmtTime(pt[0])}</td><td>${pt[1] != null ? `${pt[1]} gone, ${pt[2]} left` : esc(pt[4] || '')}</td></tr>`).join('');
+  return `<div>
+      <h4>Sales over time</h4>${spark(p)}
+      ${p.url ? `<p class="note"><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the booking page</a></p>` : ''}
+    </div>
+    <div>
+      ${secs ? `<h4>By section</h4><table>${secs}</table>` : ''}
+      <h4>Changes</h4><table>${recent}</table>
+      ${p.listed === false ? '<p class="note">No longer in the venue’s listing. It may have sold out and been hidden, or been cancelled.</p>' : ''}
+    </div>`;
+}
+function row(p) {
+  const l = latest(p);
+  const band = bandOf(l);
+  const d = startDate(p);
+  const wk = soldSince(p, 168), day = soldSince(p, 24);
+  const pct = l.capacity ? Math.round((l.sold / l.capacity) * 100) : null;
+  const hot = wk && !wk.partial && l.capacity && wk.n >= Math.max(10, l.capacity * 0.08);
+  const v = state.venues[p.venue];
+  const where = [v ? v.name : p.venue, p.room && v && !p.room.toLowerCase().includes(v.name.toLowerCase().replace(/^the /, '')) && !/theatre$/i.test(p.room) ? p.room : null].filter(Boolean).join(', ');
+  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+  const id = 'd-' + (p.venue + '-' + p.key).replace(/[^a-z0-9-]/gi, '');
+  const open = state.open.has(p.venue + p.key);
+  const soldOut = /sold out/i.test(band || '');
+  return `<div class="perf${hot ? ' hot' : ''}">
+    <button type="button" aria-expanded="${open}" aria-controls="${id}" data-key="${esc(p.venue + p.key)}">
+      <div class="day"><b>${d.getDate()}</b><small>${d.toLocaleDateString('en-GB', { weekday: 'short' })}<br>${time}</small></div>
+      <div class="what with-art">${artTag(p.image, p.title, 'xs')}<div><b>${esc(p.title)}</b>${localTag(p.local)}<small>${esc(where)}${band && (l.capacity || !/good/i.test(band)) ? ` <span class="band ${bandClass(band)}">${esc(band)}</span>` : ''}</small></div></div>
+      ${meter(l, band)}
+      <div class="count">${!l.capacity && p.lowest ? `<b>from ${curOf(p)}${n0(p.lowest)}</b><small>cheapest seat left</small>` : ''}${l.capacity ? `<b>${soldOut ? 'Sold out' : `${n0(l.available)} left`}</b><small>${pct}% of ${n0(l.capacity)} gone</small>${p.withheld ? `<small class="held" title="Unreleased and held seats aren't counted as sold">${n0(p.withheld)} unreleased/held not counted</small>` : state.venues[p.venue]?.checksHouse && p.withheld == null ? `<small class="held">box-office total; seat check pending</small>` : ''}` : ''}${(() => { const g = grossOf(p, figures(p)); return g != null ? `<span class="gross">${moneyShort(g)} est.</span>` : ''; })()}</div>
+      <div class="delta${wk && wk.n > 0 ? ' up' : ''}" title="Seats gone in the last 7 days${wk && wk.partial ? ' (since tracking began)' : ''}">${wk ? `${wk.n > 0 ? '+' : ''}${wk.n} wk` : ''}${day && day.n ? `<br>${day.n > 0 ? '+' : ''}${day.n} today` : ''}</div>
+    </button>
+    <div class="detail" id="${id}" ${open ? '' : 'hidden'}>${open ? detail(p) : ''}</div>
+  </div>`;
+}
+
+function renderMovers() {
+  const now = Date.now();
+  const movers = state.data.performances
+    .filter((p) => p.points?.length && startDate(p).getTime() > now && inScope(p))
+    .map((p) => ({ p, w: soldSince(p, 168) }))
+    .filter((x) => x.w && x.w.n > 0)
+    .sort((a, b) => b.w.n - a.w.n).slice(0, 10);
+  $('movers').innerHTML = movers.length
+    ? movers.map(({ p, w }) => `<li><span>${esc(p.title)} <small>${esc(state.venues[p.venue]?.name || '')}, ${startDate(p).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></span><span class="gain">+${n0(w.n)}${w.partial ? '*' : ''}</span></li>`).join('')
+    : '<li class="none">Nothing has moved yet. Sales appear here once there are two snapshots a few hours apart.</li>';
+}
+
+function renderPerfs() {
+  const range = $('range').value, sort = $('sort').value, q = $('q').value.trim().toLowerCase();
+  const now = Date.now();
+  let list = state.data.performances.filter((p) => p.points?.length && inScope(p));
+  if (q) list = list.filter((p) => p.title.toLowerCase().includes(q));
+  list = list.filter((p) => {
+    const t = startDate(p).getTime();
+    if (range === 'past') return t < now;
+    if (t < now - 3 * 36e5) return false;
+    return range === 'all' || t <= now + Number(range) * 864e5;
+  });
+  const pct = (p) => { const l = latest(p); return l.capacity ? l.sold / l.capacity : (/sold out/i.test(l.band || '') ? 1 : -1); };
+  const wkN = (p) => soldSince(p, 168)?.n ?? -1e9;
+  if (sort === 'pct') list.sort((a, b) => pct(b) - pct(a));
+  else if (sort === 'week') list.sort((a, b) => wkN(b) - wkN(a));
+  else list.sort((a, b) => range === 'past' ? startDate(b) - startDate(a) : startDate(a) - startDate(b));
+
+  if (!list.length) {
+    $('list').innerHTML = emptyMsg('performances');
+    return;
+  }
+  const total = list.length;
+  list = list.slice(0, state.shown);
+  const more = total > list.length ? `<p class="more"><button type="button" id="show-more">Show ${n0(Math.min(LIST_PAGE, total - list.length))} more of ${n0(total - list.length)}</button></p>` : '';
+  if (sort !== 'date') { $('list').innerHTML = `<section class="month">${list.map(row).join('')}</section>${more}`; return; }
+  const groups = new Map();
+  for (const p of list) {
+    const k = startDate(p).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(p);
+  }
+  $('list').innerHTML = [...groups].map(([k, ps]) => `<section class="month"><h3>${k}</h3>${ps.map(row).join('')}</section>`).join('') + more;
+}
+
+/* ---------- views: shows (runs), performances, history ---------- */
+const SORTS = {
+  shows: [['date', 'By opening date'], ['pct', 'Fullest run first'], ['week', 'Fastest selling first'], ['gross', 'Highest estimated £']],
+  perfs: [['date', 'By date'], ['pct', 'Fullest first'], ['week', 'Fastest selling first']],
+  history: [['date', 'Most recent first'], ['pct', 'Best % sold'], ['sold', 'Most tickets'], ['gross', 'Highest estimated £']],
+};
+function setView(view) {
+  state.view = view;
+  store('lts-view', view);
+  document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  $('list-h').textContent = { shows: 'Shows', perfs: 'Performances', history: 'Finished shows' }[view];
+  $('list-hint').textContent = { shows: 'Click a show for each performance', perfs: 'Click a row for its sales history', history: 'Every finished run, kept for good, with how it sold' }[view];
+  const keep = store('lts-sort-' + view);
+  $('sort').innerHTML = SORTS[view].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  if (keep && SORTS[view].some(([v]) => v === keep)) $('sort').value = keep;
+  $('range').hidden = view === 'history';
+  state.shown = LIST_PAGE;
+}
+function renderList() {
+  if (state.data && !state.data.lists) {
+    $('list').innerHTML = '<p class="empty">That\'s too many theatres to list every show. The chart above covers them all; pick a region or a theatre in the menu at the top to see its shows.</p>';
+    return;
+  }
+  if (state.view === 'history') return renderHistory();
+  if (state.view === 'perfs') return renderPerfs();
+  return renderShows();
+}
+
+function artTag(src, title, cls = '') {
+  if (src) return `<img class="art ${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  const initials = String(title || '?').replace(/^the\s+/i, '').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
+  return `<span class="art none ${cls}" aria-hidden="true">${esc(initials)}</span>`;
+}
+const dateRange = (a, b) => {
+  const d1 = new Date(a.length <= 16 ? a + ':00' : a), d2 = new Date(b.length <= 16 ? b + ':00' : b);
+  const f = (d, o) => d.toLocaleDateString('en-GB', o);
+  if (d1.toDateString() === d2.toDateString()) return f(d1, { weekday: 'short', day: 'numeric', month: 'short', year: d1.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+  const sameMonth = d1.getMonth() === d2.getMonth() && d1.getFullYear() === d2.getFullYear();
+  return `${f(d1, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' })}–${f(d2, { day: 'numeric', month: 'short', year: d2.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined })}`;
+};
+
+function runMeter(r) {
+  if (!r.capacity) {
+    const low = r.perfs.filter((p) => startMs(p) > Date.now() - 3 * 36e5 && p.lowest > 0).map((p) => p.lowest);
+    const tight = r.perfs.filter((p) => startMs(p) > Date.now() - 3 * 36e5 && /limited/i.test(latest(p).band || '')).length;
+    const label = r.soldOut ? `${r.soldOut} sold out` : low.length ? `from ${curOf(r.perfs[0])}${n0(Math.min(...low))}${tight ? `, ${tight} selling fast` : ''}` : 'No figures yet';
+    return `<div class="bandcell"><span class="band ${tight || r.soldOut ? 'limited' : 'good'}">${label}</span></div>`;
+  }
+  const filled = Math.max(0, Math.min(SEATS, Math.round((r.sold / r.capacity) * SEATS)));
+  return `<div class="seats" role="img" aria-label="${n0(r.sold)} of ${n0(r.capacity)} gone across the run">${'<i class="s"></i>'.repeat(filled)}${'<i></i>'.repeat(SEATS - filled)}</div>`;
+}
+function runRow(r) {
+  const v = state.venues[r.venue];
+  const id = 'r-' + r.key.replace(/[^a-z0-9]/gi, '').slice(-40);
+  const open = state.open.has(r.key);
+  const upcoming = r.perfs.filter((p) => startMs(p) > Date.now() - 3 * 36e5).length;
+  const wk = r.perfs.reduce((s, p) => s + (soldSince(p, 168)?.n || 0), 0);
+  const pct = r.pct != null ? Math.round(r.pct * 100) : null;
+  const perfLabel = r.performances === 1 ? '1 performance' : `${r.performances} performances${upcoming < r.performances ? `, ${upcoming} to go` : ''}`;
+  return `<div class="perf run">
+    <button type="button" aria-expanded="${open}" aria-controls="${id}" data-run="${esc(r.key)}">
+      <div class="day">${artTag(r.image, r.title)}</div>
+      <div class="what"><b>${esc(r.title)}</b>${localTag(r.perfs[0]?.local)}<small>${esc(v ? v.name : r.venue)}, ${esc(dateRange(r.first, r.last))}</small><small>${perfLabel}${r.soldOut ? `, ${r.soldOut} sold out` : ''}</small></div>
+      ${runMeter(r)}
+      <div class="count">${r.capacity ? `<b>${pct}% of run</b><small>${n0(r.sold)} of ${n0(r.capacity)} gone</small>${state.venues[r.venue]?.checksHouse && r.perfs.some((p) => p.withheld == null) ? '<small class="held">seat check pending</small>' : ''}` : ''}${r.gross != null ? `<span class="gross">${moneyShort(r.gross)}${r.grossPartial ? '+' : ''} est.</span>` : ''}</div>
+      <div class="delta${wk > 0 ? ' up' : ''}" title="Seats gone across the run in the last 7 days">${wk ? `${wk > 0 ? '+' : ''}${n0(wk)} wk` : ''}</div>
+    </button>
+    <div class="detail" id="${id}" ${open ? '' : 'hidden'}>${open ? runDetail(r) : ''}</div>
+  </div>`;
+}
+function runDetail(r) {
+  const rows = r.perfs.map((p) => {
+    const f = figures(p);
+    const g = grossOf(p, f);
+    const w = f.capacity ? Math.round(Math.max(0, f.sold) / f.capacity * 60) : 0;
+    const d = startDate(p);
+    return `<tr><td>${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}</td>
+      <td>${f.capacity ? `<span class="bar" style="width:${w}px"></span>` : ''}</td>
+      <td>${f.capacity ? `${n0(f.sold)} / ${n0(f.capacity)}` : esc(f.band || '')}</td>
+      <td>${f.capacity ? Math.round(f.sold / f.capacity * 100) + '%' : ''}</td>
+      <td>${g != null ? moneyShort(g) : ''}</td></tr>`;
+  }).join('');
+  const link = r.perfs.find((p) => p.url)?.url;
+  return `<div style="grid-column: 1 / -1"><table class="run-perfs">${rows}</table>
+    ${link ? `<p class="note"><a href="${esc(link)}" target="_blank" rel="noopener">Open the booking page</a></p>` : ''}</div>`;
+}
+function renderShows() {
+  const range = $('range').value, sort = $('sort').value, q = $('q').value.trim().toLowerCase();
+  const now = Date.now();
+  const perfs = state.data.performances.filter((p) => p.points?.length && inScope(p) && (!q || p.title.toLowerCase().includes(q)));
+  let runs = runsOf(perfs).filter((r) => {
+    const next = r.perfs.find((p) => startMs(p) > now - 3 * 36e5);
+    if (range === 'past') return !next;
+    if (!next) return false;
+    return range === 'all' || startMs(next) <= now + Number(range) * 864e5;
+  });
+  const wk = (r) => r.perfs.reduce((s, p) => s + (soldSince(p, 168)?.n || 0), 0);
+  if (sort === 'pct') runs.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+  else if (sort === 'week') runs.sort((a, b) => wk(b) - wk(a));
+  else if (sort === 'gross') runs.sort((a, b) => (b.gross ?? -1) - (a.gross ?? -1));
+  else runs.sort((a, b) => range === 'past' ? Date.parse(b.last) - Date.parse(a.last) : Date.parse(a.first) - Date.parse(b.first));
+  if (!runs.length) { $('list').innerHTML = emptyMsg('shows'); return; }
+  const total = runs.length;
+  runs = runs.slice(0, state.shown);
+  const more = total > runs.length ? `<p class="more"><button type="button" id="show-more">Show ${n0(Math.min(LIST_PAGE, total - runs.length))} more of ${n0(total - runs.length)}</button></p>` : '';
+  $('list').innerHTML = `<section class="month">${runs.map(runRow).join('')}</section>${more}`;
+}
+
+function historyRows() {
+  const q = $('q').value.trim().toLowerCase();
+  return (state.data.history || []).filter((h) => inScope(h) && (!q || h.title.toLowerCase().includes(q)));
+}
+function renderHistory() {
+  const sort = $('sort').value;
+  const rows = historyRows();
+  if (sort === 'pct') rows.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+  else if (sort === 'sold') rows.sort((a, b) => b.sold - a.sold);
+  else if (sort === 'gross') rows.sort((a, b) => (b.gross ?? -1) - (a.gross ?? -1));
+  else rows.sort((a, b) => Date.parse(b.last) - Date.parse(a.last));
+  if (!rows.length) {
+    $('list').innerHTML = $('producer').value && (state.data.history || []).some((h) => venueMatches(state.venues[h.venue] || {}))
+      ? emptyMsg('finished shows')
+      : '<p class="empty">No finished shows yet. A run is added here the night its last performance happens, with the figures read before each curtain-up, and stays for good.</p>';
+    return;
+  }
+  const tot = rows.reduce((t, h) => ({ sold: t.sold + h.sold, cap: t.cap + h.capacity, gross: t.gross + (h.gross || 0) }), { sold: 0, cap: 0, gross: 0 });
+  $('list').innerHTML = `<div class="history-tools"><span>${n0(rows.length)} finished run${rows.length === 1 ? '' : 's'}: ${n0(tot.sold)} of ${n0(tot.cap)} seats gone (${tot.cap ? Math.round(tot.sold / tot.cap * 100) : 0}%), about ${moneyShort(tot.gross)}</span><span class="dl">Download: <button type="button" id="history-csv">these as CSV</button> <a href="api/export/history.csv" download>every theatre</a> <a href="api/export/weekly.csv" download>weekly by show</a> <a href="api/export/full.json" download>complete copy</a></span></div>
+    <div style="overflow-x:auto"><table class="history"><thead><tr><th>Show</th><th class="hide-sm">Performances</th><th class="hide-sm">How it sold</th><th>Tickets</th><th>Sold</th><th>Est. £</th></tr></thead><tbody>` +
+    rows.slice(0, state.shown).map((h) => {
+      const v = state.venues[h.venue];
+      const pct = h.pct != null ? Math.round(h.pct * 100) : null;
+      return `<tr><td><div class="show">${artTag(h.image, h.title, 'sm')}<div><b>${esc(h.title)}</b>${localTag(h.local)}<small>${esc(v ? v.name : h.venue)}, ${esc(dateRange(h.first, h.last))}${h.partial ? ' (tracked part-way)' : ''}</small></div></div></td>
+        <td class="hide-sm">${h.performances}${h.soldOut ? ` <small>(${h.soldOut} sold out)</small>` : ''}</td>
+        <td class="hide-sm">${curveTag(h)}</td>
+        <td>${n0(h.sold)} <small>/ ${n0(h.capacity)}</small></td>
+        <td>${pct != null ? `<span class="pctbar"><i style="width:${Math.min(100, pct)}%"></i></span>${pct}%` : '–'}</td>
+        <td>${h.gross != null ? money(h.gross) : '–'}</td></tr>`;
+    }).join('') + '</tbody></table></div>' +
+    (rows.length > state.shown ? `<p class="more"><button type="button" id="show-more">Show more</button></p>` : '');
+}
+function downloadHistory() {
+  const cols = ['Show', 'Venue', 'Town', 'First performance', 'Last performance', 'Performances', 'Sold-out performances', 'Capacity', 'Seats gone', '% gone', 'Estimated gross £', 'Tracked part-way', 'Genre', 'Local group'];
+  const q = (x) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+  const lines = historyRows().sort((a, b) => Date.parse(a.first) - Date.parse(b.first)).map((h) => {
+    const v = state.venues[h.venue] || {};
+    return [h.title, v.name, v.town, h.first.replace('T', ' '), h.last.replace('T', ' '), h.performances, h.soldOut, h.capacity, h.sold,
+      h.pct != null ? (h.pct * 100).toFixed(1) : '', h.gross ?? '', h.partial ? 'yes' : 'no', h.genre || '', h.local ? 'yes' : 'no'].map(q).join(',');
+  });
+  const blob = new Blob([[cols.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `theatre-sales-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function renderCoverage() {
+  const d = state.data;
+  const covRow = (v) => {
+    const note = v.error && v.collectedBy === 'server' ? `Couldn’t read: ${v.error}`
+      : v.warning ? v.warning
+      : v.progress ? `Reading, ${v.progress.done} of ${v.progress.of}`
+      : v.updatedAt ? `Updated ${ago(v.updatedAt)}${v.collectedBy === 'bookmark' ? ' by bookmark' : ''}` : v.collectedBy === 'bookmark' ? 'Waiting for the bookmark' : 'Waiting for first read';
+    const name = v.collectedBy === 'bookmark' && v.page ? `<a href="${esc(v.page)}" target="_blank" rel="noopener">${esc(fullName(v))}</a>` : esc(fullName(v));
+    return `<li class="${(v.error && v.collectedBy === 'server') || v.warning ? 'err' : ''}"><span>${name}</span><span>${esc(note)}</span></li>`;
+  };
+  $('tracked-here').innerHTML = d.venues.map(covRow).join('');
+  const bm = d.venues.filter((v) => v.collectedBy === 'bookmark');
+  const stale = bm.filter((v) => !v.updatedAt || Date.now() - Date.parse(v.updatedAt) > 24 * 36e5);
+  $('bm-note').innerHTML = `${esc(bm.map((v) => v.name).join(', ').replace(/, ([^,]*)$/, ' and $1'))} use ticketing that refuses servers, so they update when you press Collect now with the <a href="setup.html">auto-collector</a> installed${stale.length ? ` (${stale.length} not collected in the last day)` : ''}.`;
+}
+
+/* One-click collecting for the booking sites that block servers (queues, bot checks). The
+   auto-collector (Tampermonkey) marks this page when installed and does the sweep when asked. */
+let sweepResult = null;
+try {
+  const q = new URLSearchParams(location.search).get('collected');
+  if (q) { sweepResult = JSON.parse(q); history.replaceState(null, '', location.pathname); }
+} catch {}
+function renderCollect() {
+  const d = state.data;
+  if (!d) return;
+  const bm = d.venues.filter((v) => v.collectedBy === 'bookmark');
+  if (!bm.length) return;
+  const el = $('collect');
+  const times = bm.map((v) => v.updatedAt ? Date.parse(v.updatedAt) : 0);
+  const oldest = Math.min(...times);
+  const due = !oldest || Date.now() - oldest > 864e5; // daily keeps MMC's sales curve useful
+  const root = document.documentElement.dataset;
+  const ready = root.ltsAuto && root.ltsConnected === 'yes';
+  const names = bm.map((v) => v.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const shortNames = bm.length > 4 ? `${bm.length} theatres, including ${bm.slice(0, 3).map((v) => v.name).join(', ')}` : names;
+  let html = `<span><b>${esc(shortNames)}</b> (read from your browser): ${oldest ? `last collected ${ago(new Date(oldest).toISOString())}` : 'not all collected yet'}${due ? ', due' : ''}${root.ltsMode === 'hourly' ? ' · hourly tabs on' : ''}</span>`;
+  html += ready
+    ? `<button type="button" id="collect-now">Collect now</button>`
+    : `<a class="go" href="setup.html">${root.ltsAuto ? 'Connect the auto-collector' : 'Set up one-click collecting'}</a>`;
+  if (sweepResult) {
+    html += `<ul>${sweepResult.map((r) => `<li class="${r.ok ? '' : 'bad'}">${esc(r.name)}: ${r.started ? 'started; the dashboard updates in about 30–60 minutes' : r.ok ? `${n0(r.n)} performance${r.n === 1 ? '' : 's'} uploaded` : esc(r.error || 'failed')}</li>`).join('')}</ul>`;
+  }
+  el.className = 'collect' + (due ? ' due' : '');
+  el.innerHTML = html;
+  el.hidden = false;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.id !== 'collect-now') return;
+  e.target.disabled = true;
+  e.target.textContent = 'Starting…';
+  window.postMessage({ type: 'lts-collect-all' }, location.origin);
+});
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.data?.type !== 'lts-collect-started' || e.data.ok) return;
+  sweepResult = [{ name: 'Collect', ok: false, error: e.data.error }];
+  renderCollect();
+});
+setTimeout(renderCollect, 1200); // the auto-collector marks the page once it has loaded
+
+function render() {
+  if (!state.data) return;
+  renderCollect();
+  renderWeekly();
+  renderMovers();
+  renderList();
+  renderCoverage();
+}
+
+/* ---------- loading and refreshing ---------- */
+function setStatus(html) { $('status').innerHTML = html; }
+function idleStatus() {
+  const d = state.data;
+  const newest = d.venues.map((v) => v.updatedAt).filter(Boolean).sort().pop();
+  const since = d.venues.flatMap((v) => Object.keys(v.weekly || {})).sort()[0];
+  const sinceTxt = since ? ` Sales tallied since the week of ${new Date(since + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.` : '';
+  const built = d.builtAt ? ` Published ${ago(d.builtAt)}.` : '';
+  setStatus(newest ? `Last change read <b>${ago(newest)}</b>.${built}${sinceTxt} <a href="${esc(window.HC?.workflowUrl || '#')}" target="_blank" rel="noopener">Re-read now</a>` : 'Waiting for the first figures.');
+}
+
+let menuBuilt = false;
+const DEFAULT_SCOPE = 'home';
+const currentScope = () => (menuBuilt ? $('venue').value : (store('lts-venue') ?? DEFAULT_SCOPE));
+const scopeFile = (scope) => (scope || 'all').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json';
+async function load() {
+  let res = await fetch('api/data/' + scopeFile(currentScope()), { cache: 'no-store' });
+  if (res.status === 404 && !menuBuilt) { store('lts-venue', DEFAULT_SCOPE); res = await fetch('api/data/' + scopeFile(DEFAULT_SCOPE), { cache: 'no-store' }); }
+  if (!res.ok) throw new Error(`the data feed answered ${res.status}`);
+  state.data = await res.json();
+  state.venues = Object.fromEntries(state.data.venues.map((v) => [v.id, v]));
+  if (!menuBuilt) { buildPlaceMenu(state.venues, state.data.scope ?? currentScope()); menuBuilt = true; }
+  render();
+}
+
+/* Say which filter is hiding everything, with a button to lift it. */
+function emptyMsg(what) {
+  if (state.data.lists === false) return '<p class="empty">That’s too many theatres to list show by show. Pick a region or a theatre in the menu to see its shows; the chart and the venue table above cover all of them.</p>';
+  const here = state.data.performances.filter((p) => venueMatches(state.venues[p.venue] || {}));
+  const scope = $('theatre')?.selectedOptions[0]?.value ? $('theatre').selectedOptions[0].textContent.replace(/\s*\(.*$/, '') : 'this area';
+  if (!here.length && what !== 'finished shows') return '<p class="empty">No figures for ' + esc(scope) + ' yet. Theatres fill in after the workflow’s next run; the browser-read ones (MMC among them) after a Collect now on a computer.</p>';
+  const f = $('producer').value;
+  if (f) {
+    const name = f === 'local' ? 'local-group' : 'professional and touring';
+    return `<p class="empty">No ${name} ${what} at ${esc(scope)}. <button type="button" class="linkish" id="clear-producer">Show all productions</button></p>`;
+  }
+  if ($('range').value !== 'all' && what !== 'finished shows') return `<p class="empty">Nothing in that date range. <button type="button" class="linkish" id="clear-range">Show all dates</button></p>`;
+  return `<p class="empty">No ${what} match that search.</p>`;
+}
+$('list').addEventListener('click', (e) => {
+  if (e.target.id === 'clear-producer' || e.target.id === 'clear-range') {
+    const id = e.target.id === 'clear-producer' ? 'producer' : 'range';
+    $(id).value = id === 'producer' ? '' : 'all'; store('lts-' + id, $(id).value); render(); return;
+  }
+  if (e.target.id === 'show-more') { state.shown += LIST_PAGE; renderList(); return; }
+  if (e.target.id === 'history-csv') { downloadHistory(); return; }
+  const runBtn = e.target.closest('.run > button');
+  if (runBtn) {
+    const key = runBtn.dataset.run;
+    state.open.has(key) ? state.open.delete(key) : state.open.add(key);
+    const open = state.open.has(key);
+    runBtn.setAttribute('aria-expanded', open);
+    const panel = runBtn.nextElementSibling;
+    panel.hidden = !open;
+    if (open) {
+      const run = runsOf(state.data.performances.filter((p) => p.venue === key.split('|')[0])).find((r) => r.key === key);
+      panel.innerHTML = run ? runDetail(run) : '';
+    } else panel.innerHTML = '';
+    return;
+  }
+  const btn = e.target.closest('.perf > button');
+  if (!btn) return;
+  const key = btn.dataset.key;
+  state.open.has(key) ? state.open.delete(key) : state.open.add(key);
+  const p = state.data.performances.find((x) => x.venue + x.key === key);
+  const panel = btn.nextElementSibling;
+  const open = state.open.has(key);
+  btn.setAttribute('aria-expanded', open);
+  panel.hidden = !open;
+  panel.innerHTML = open ? detail(p) : '';
+});
+$('venue-table').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-venue]');
+  if (!b) return;
+  const scope = b.dataset.venue;
+  store('lts-venue', scope);
+  buildPlaceMenu(state.venues, scope);
+  state.shown = LIST_PAGE;
+  load().catch(() => {});
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.view); renderList(); }));
+document.querySelectorAll('[data-metric]').forEach((b) => b.addEventListener('click', () => {
+  state.metric = b.dataset.metric; store('lts-metric', state.metric);
+  document.querySelectorAll('[data-metric]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  if (state.data) renderWeekly();
+}));
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img.tagName === 'IMG' && img.classList.contains('art')) { img.replaceWith(Object.assign(document.createElement('span'), { className: img.className + ' none', textContent: '' })); }
+}, true);
+{
+  const m = store('lts-metric'); if (m === 'gross' || m === 'tickets') { state.metric = m; document.querySelectorAll('[data-metric]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.metric === m))); }
+  const v = store('lts-view'); setView(['shows', 'perfs', 'history'].includes(v) ? v : 'shows');
+}
+for (const id of ['producer', 'range', 'sort']) {
+  const saved = store('lts-' + id);
+  if (saved !== null && id === 'range') $(id).value = saved;
+  $(id).addEventListener('change', () => {
+    store(id === 'sort' ? 'lts-sort-' + state.view : 'lts-' + id, $(id).value);
+    state.shown = LIST_PAGE;
+    if (id === 'venue') { $('list').innerHTML = '<p class="empty">Loading…</p>'; load().catch(() => {}); } else render();
+  });
+}
+$('q').addEventListener('input', () => { state.shown = LIST_PAGE; renderList(); });
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.data && renderWeekly(), 150); });
+
+load().then(idleStatus).catch((e) => setStatus(`Couldn’t load the figures (${esc(e.message)}). The site may still be building; try again in a few minutes.`));
+/* The figures change when the workflow runs (daily, or when you collect): reload now and then. */
+setInterval(() => { if (!document.hidden) load().then(idleStatus).catch(() => {}); }, 15 * 60 * 1000);
+</script>
+</body>
+</html>

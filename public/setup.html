@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House Count: auto-collector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,400..900&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f6f8; --ink: #1b2430; --ink-soft: #5b6676; --rule: #dde2e8; --sold: #7a1f3d; --brass: #b9861a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #14191f; --ink: #e8edf3; --ink-soft: #9aa6b5; --rule: #2a323d; --sold: #e0708f; --brass: #e2b445; }
+}
+:root[data-theme="dark"] { --paper: #14191f; --ink: #e8edf3; --ink-soft: #9aa6b5; --rule: #2a323d; --sold: #e0708f; --brass: #e2b445; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.6 Archivo, system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 40px 20px 64px; }
+h1 { font-size: 34px; font-weight: 800; font-stretch: 75%; line-height: 1.05; margin: 0 0 16px; }
+ol { padding-left: 1.2em; }
+li { margin-bottom: 14px; }
+input { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; width: 100%; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+#bm { display: inline-block; margin-top: 8px; padding: 9px 16px; border-radius: 6px; background: var(--sold); color: #fff; text-decoration: none; font-weight: 700; cursor: grab; }
+#bm[data-ready="false"] { opacity: .45; cursor: not-allowed; }
+#sites, #sites-auto { margin: 6px 0 0; padding-left: 1.1em; }
+.btn { display: inline-block; margin-top: 8px; padding: 9px 16px; border-radius: 6px; background: var(--sold); color: #fff; text-decoration: none; font: inherit; font-weight: 700; border: 0; cursor: pointer; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+h2 { font-size: 22px; font-weight: 800; font-stretch: 80%; margin: 36px 0 8px; }
+.ok { color: var(--brass); font-weight: 600; }
+.bad { color: var(--sold); font-weight: 600; }
+#auto-state, #conn-state { display: block; margin-top: 8px; font-size: 14px; }
+#bm-state { display: block; margin-top: 8px; font-size: 14px; color: var(--ink-soft); }
+.soft { color: var(--ink-soft); font-size: 14px; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The auto-collector</h1>
+  <p>Some theatres' booking sites refuse servers: MMC and Century (TicketSource), De Montfort Hall, Attenborough and Melton (Ticketsolve), the Nottingham Theatre Royal and Concert Hall, the National, the Old Vic and Sadler's Wells (queues), and Broadway. Your own browser reads those, with the free Tampermonkey add-on, and sends the figures to your GitHub repository. Everything else is read by GitHub every morning.</p>
+
+  <h2>Set it up once</h2>
+  <ol>
+    <li>Install Tampermonkey for your browser from <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">tampermonkey.net</a>. In Chrome or Edge, also turn on <b>Allow User Scripts</b> for it (Extensions → Tampermonkey → Details).</li>
+    <li><a class="btn" href="lts.user.js">Install the auto-collector</a><br><span class="soft">Tampermonkey asks to install it; press Install. Then reload this page.</span><span id="auto-state" role="status"></span></li>
+    <li>Make a GitHub token that can only touch this repository: <a id="token-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">new fine-grained token</a>.
+      <ul class="soft">
+        <li><b>Repository access:</b> Only select repositories → <span id="repo-name">this repository</span></li>
+        <li><b>Permissions:</b> Contents: Read and write; Actions: Read and write. Nothing else.</li>
+        <li><b>Expiration:</b> up to a year. When it runs out, make another and connect again.</li>
+      </ul></li>
+    <li><label for="token">Paste the token here:</label>
+      <input id="token" type="password" autocomplete="off">
+      <button type="button" class="btn" id="connect" disabled>Connect</button><span id="conn-state" role="status"></span>
+      <span class="soft">The token is kept by Tampermonkey in this browser only. It isn't saved on this page or sent anywhere except GitHub.</span></li>
+  </ol>
+
+  <h2>Use it</h2>
+  <ol>
+    <li>Press <b>Collect now</b> on the <a href="./">dashboard</a>. The tab visits these in order, waits for you if one asks you to prove you're human, then starts GitHub's run, which also re-reads every other theatre:
+      <ul id="sites-auto"></ul></li>
+    <li>The dashboard shows the new figures when that run finishes, usually in 30–60 minutes.</li>
+    <li><label><input type="checkbox" id="hourly" style="width:auto"> Optional: also read every hour in pinned tabs.</label><br><span class="soft">Open the sites above in their own tabs and pin them. They read once an hour while your computer and browser are on.</span><span id="mode-state" role="status" class="soft"></span></li>
+  </ol>
+  <p class="soft"><a href="./">Back to House Count</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+const input = document.getElementById('token');
+if (window.HC) document.getElementById('repo-name').textContent = window.HC.repo;
+fetch('api/venues.json', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+  const pages = new Map();
+  for (const x of v.venues) pages.set(x.page, [...(pages.get(x.page) || []), x.name]);
+  document.getElementById('sites-auto').innerHTML = [...pages].map(([page, names]) =>
+    `<li><a href="${page}" target="_blank" rel="noopener">${names.join(' and ')}</a></li>`).join('');
+}).catch(() => {});
+
+/* The auto-collector marks this page when it's installed, and takes the token by message. */
+const connect = document.getElementById('connect');
+const autoState = document.getElementById('auto-state');
+const connState = document.getElementById('conn-state');
+const hourly = document.getElementById('hourly');
+function autoUi() {
+  const d = document.documentElement.dataset;
+  autoState.innerHTML = d.ltsAuto ? `<span class="ok">Installed (version ${d.ltsAuto})${d.ltsConnected === 'yes' ? ', connected' : ''}.</span>` : 'Not detected yet. Install it, then reload this page.';
+  connect.disabled = !d.ltsAuto || !input.value.trim();
+  hourly.disabled = !d.ltsAuto;
+  hourly.checked = d.ltsMode === 'hourly';
+}
+input.addEventListener('input', autoUi);
+hourly.addEventListener('change', () => window.postMessage({ type: 'lts-auto-mode', hourly: hourly.checked }, location.origin));
+setTimeout(autoUi, 600);
+connect.addEventListener('click', () => {
+  connState.className = ''; connState.textContent = 'Checking the token with GitHub…';
+  window.postMessage({ type: 'lts-auto-connect', token: input.value.trim() }, location.origin);
+});
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return;
+  if (e.data?.type === 'lts-auto-mode-set') {
+    document.getElementById('mode-state').textContent = e.data.mode === 'hourly' ? ' Hourly reading is on.' : ' Hourly reading is off; Collect now only.';
+  }
+  if (e.data?.type !== 'lts-auto-connected') return;
+  connState.className = e.data.ok ? 'ok' : 'bad';
+  connState.textContent = e.data.ok ? 'Connected. The dashboard now has a Collect now button.' : e.data.error;
+  if (e.data.ok) { input.value = ''; autoUi(); }
+});
+</script>
+</body>
+</html>
